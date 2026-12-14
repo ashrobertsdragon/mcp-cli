@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-cli"
+version = "0.1.0"
+description = "A curl-style CLI client for Model Context Protocol (MCP) servers with optional background session daemon"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.0.0",
+    "typer>=0.20.0",
+    "rich>=14.0.0",
+    "httpx2",
+]
+
+[project.scripts]
+mcp-cli = "mcp_cli.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.15.0",
+    "ty>=1.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_cli"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -32,7 +32,14 @@ async def test_stdio_info_ping_tools_and_calls(
 
         tools_res = await session.list_tools()
         names = {t["name"] for t in tools_res["tools"]}
-        assert {"echo", "add", "get_env", "get_cwd", "fail_tool", "counter"} <= names
+        assert {
+            "echo",
+            "add",
+            "get_env",
+            "get_cwd",
+            "fail_tool",
+            "counter",
+        } <= names
 
         add_tool = await session.get_tool("add")
         assert add_tool["name"] == "add"
@@ -54,12 +61,16 @@ async def test_stdio_info_ping_tools_and_calls(
         cwd_res = await session.call_tool("get_cwd", {})
         assert cwd_res["content"][0]["text"] == str(tmp_path)
 
-        fail_res = await session.call_tool("fail_tool", {"message": "bad input"})
+        fail_res = await session.call_tool(
+            "fail_tool", {"message": "bad input"}
+        )
         assert fail_res["isError"] is True
         assert fail_res["content"][0]["text"] == "bad input"
 
 
-async def test_stdio_timeout_raises_connection_error(stdio_target: StdioTarget) -> None:
+async def test_stdio_timeout_raises_connection_error(
+    stdio_target: StdioTarget,
+) -> None:
     """Ensure slow tool calls exceeding timeout raise McpConnectionError with code='timeout'."""
     async with McpClientSession(stdio_target, timeout=10.0) as session:
         with pytest.raises(McpConnectionError) as exc_info:

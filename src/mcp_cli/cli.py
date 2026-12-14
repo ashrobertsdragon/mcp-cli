@@ -34,7 +34,9 @@ from mcp_cli.parsing import parse_tool_arguments, resolve_target
 
 app = typer.Typer(
     name="mcp-cli",
-    help="Stateless curl-style MCP client with single-session background daemon.",
+    help=(
+        "Stateless curl-style MCP client with single-session background daemon."
+    ),
     no_args_is_help=True,
     add_completion=False,
 )
@@ -129,7 +131,9 @@ CmdArgOption = Annotated[
 ]
 HeaderOption = Annotated[
     list[str] | None,
-    typer.Option("-H", "--header", help="Repeatable HTTP header ('Name: Value')."),
+    typer.Option(
+        "-H", "--header", help="Repeatable HTTP header ('Name: Value')."
+    ),
 ]
 EnvOption = Annotated[
     list[str] | None,
@@ -141,15 +145,21 @@ CwdOption = Annotated[
 ]
 PrettyOption = Annotated[
     bool,
-    typer.Option("--pretty", help="Render human-readable Rich output instead of JSON."),
+    typer.Option(
+        "--pretty", help="Render human-readable Rich output instead of JSON."
+    ),
 ]
 TimeoutOption = Annotated[
     float | None,
-    typer.Option("--timeout", help="Request/connect timeout in seconds (default: 30)."),
+    typer.Option(
+        "--timeout", help="Request/connect timeout in seconds (default: 30)."
+    ),
 ]
 SocketOption = Annotated[
     str | None,
-    typer.Option("--socket", help="Override background daemon Unix socket path."),
+    typer.Option(
+        "--socket", help="Override background daemon Unix socket path."
+    ),
 ]
 VerboseOption = Annotated[
     bool,
@@ -200,11 +210,13 @@ async def _execute_with_target_or_daemon(
     method: str,
     params: dict[str, Any] | None = None,
 ) -> Any:
-    """Run an MCP operation one-shot against an explicit target or via the active daemon."""
+    """Run an MCP operation one-shot or via the active daemon."""
     target = opts.resolved_target()
     timeout = opts.effective_timeout()
     if target is not None:
-        async with McpClientSession(target, timeout=timeout, verbose=opts.verbose) as session:
+        async with McpClientSession(
+            target, timeout=timeout, verbose=opts.verbose
+        ) as session:
             if method == "info":
                 return session.info()
             if method == "ping":
@@ -212,7 +224,9 @@ async def _execute_with_target_or_daemon(
             if method == "tools":
                 return await session.list_tools(timeout=timeout)
             if method == "tool":
-                return await session.get_tool(str((params or {}).get("name", "")), timeout=timeout)
+                return await session.get_tool(
+                    str((params or {}).get("name", "")), timeout=timeout
+                )
             if method == "call":
                 p = params or {}
                 return await session.call_tool(
@@ -249,7 +263,10 @@ def connect(
         float,
         typer.Option(
             "--idle-timeout",
-            help="Idle auto-expire timeout in seconds (0 to disable, default: 1800).",
+            help=(
+                "Idle auto-expire timeout in seconds "
+                "(0 to disable, default: 1800)."
+            ),
         ),
     ] = 1800.0,
 ) -> None:
@@ -299,7 +316,10 @@ def disconnect(
     """Disconnect and stop the active background daemon session."""
     opts = _merge_options(ctx, pretty=pretty, timeout=timeout, socket=socket)
     result = asyncio.run(
-        stop_daemon(opts.resolved_socket_path(), timeout=min(opts.effective_timeout(), 5.0))
+        stop_daemon(
+            opts.resolved_socket_path(),
+            timeout=min(opts.effective_timeout(), 5.0),
+        )
     )
     if opts.pretty:
         render_disconnect(result)
@@ -317,7 +337,10 @@ def status(
     """Show the status of the active background daemon session."""
     opts = _merge_options(ctx, pretty=pretty, timeout=timeout, socket=socket)
     result = asyncio.run(
-        daemon_status(opts.resolved_socket_path(), timeout=min(opts.effective_timeout(), 5.0))
+        daemon_status(
+            opts.resolved_socket_path(),
+            timeout=min(opts.effective_timeout(), 5.0),
+        )
     )
     if opts.pretty:
         render_status(result)
@@ -400,7 +423,9 @@ def tools(
     ctx: typer.Context,
     tool_name: Annotated[
         str | None,
-        typer.Argument(help="Optional tool name to inspect its full inputSchema."),
+        typer.Argument(
+            help="Optional tool name to inspect its full inputSchema."
+        ),
     ] = None,
     url: UrlOption = None,
     cmd: CmdOption = None,
@@ -434,7 +459,9 @@ def tools(
         else:
             emit_json(result)
     else:
-        result = asyncio.run(_execute_with_target_or_daemon(opts, "tool", {"name": tool_name}))
+        result = asyncio.run(
+            _execute_with_target_or_daemon(opts, "tool", {"name": tool_name})
+        )
         if opts.pretty:
             render_tool_detail(result)
         else:
@@ -444,14 +471,22 @@ def tools(
 @app.command()
 def call(
     ctx: typer.Context,
-    tool_name: Annotated[str, typer.Argument(help="Name of the MCP tool to invoke.")],
+    tool_name: Annotated[
+        str, typer.Argument(help="Name of the MCP tool to invoke.")
+    ],
     args_raw: Annotated[
         str | None,
-        typer.Option("--args", help="JSON object string, '@file.json', or '-' for stdin."),
+        typer.Option(
+            "--args", help="JSON object string, '@file.json', or '-' for stdin."
+        ),
     ] = None,
     arg: Annotated[
         list[str] | None,
-        typer.Option("-a", "--arg", help="Repeatable argument ('key=str' or 'key:=json')."),
+        typer.Option(
+            "-a",
+            "--arg",
+            help="Repeatable argument ('key=str' or 'key:=json').",
+        ),
     ] = None,
     url: UrlOption = None,
     cmd: CmdOption = None,
@@ -482,7 +517,9 @@ def call(
     if args_raw == "-" or (args_raw is None and not sys.stdin.isatty()):
         stdin_text = sys.stdin.read()
 
-    parsed_args = parse_tool_arguments(args_raw, list(arg or []), stdin_text=stdin_text)
+    parsed_args = parse_tool_arguments(
+        args_raw, list(arg or []), stdin_text=stdin_text
+    )
     result = asyncio.run(
         _execute_with_target_or_daemon(
             opts,
@@ -500,14 +537,14 @@ def call(
 
 
 def main() -> None:
-    """Run the mcp-cli application with structured error handling and exit codes."""
+    """Run mcp-cli with structured error handling and exit codes."""
     pretty_err = "--pretty" in sys.argv
     try:
         exit_code = app(standalone_mode=False)
         if isinstance(exit_code, int) and exit_code != 0:
-            sys.exit(int(exit_code))
+            sys.exit(exit_code)
     except (click.exceptions.Exit, typer.Exit) as exc:
-        sys.exit(int(exc.exit_code))
+        sys.exit(exc.exit_code)
     except click.exceptions.UsageError as exc:
         emit_error(UsageError(exc.format_message()), pretty=pretty_err)
         sys.exit(ExitCode.USAGE)
@@ -517,7 +554,9 @@ def main() -> None:
     except KeyboardInterrupt:
         sys.exit(130)
     except Exception as exc:
-        emit_error(McpCliError(str(exc), code="internal_error"), pretty=pretty_err)
+        emit_error(
+            McpCliError(str(exc), code="internal_error"), pretty=pretty_err
+        )
         sys.exit(ExitCode.ERROR)
 
 

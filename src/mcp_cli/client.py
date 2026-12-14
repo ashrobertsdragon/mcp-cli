@@ -11,7 +11,10 @@ from typing import Any, Self, TextIO
 import httpx2
 from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
-from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+from mcp.client.streamable_http import (
+    create_mcp_http_client,
+    streamable_http_client,
+)
 from mcp.shared.exceptions import MCPError
 
 from mcp_cli import __version__
@@ -26,14 +29,16 @@ from mcp_cli.models import (
 
 
 def _unwrap_exception(exc: BaseException) -> BaseException:
-    """Recursively unwrap ExceptionGroup / BaseExceptionGroup to its primary leaf exception."""
+    """Unwrap ExceptionGroup / BaseExceptionGroup to its primary leaf."""
     while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
         exc = exc.exceptions[0]
     return exc
 
 
-def _translate_exception(exc: BaseException, context: str) -> McpConnectionError | McpProtocolError:
-    """Convert transport, timeout, and MCP SDK exceptions into structured CLI errors."""
+def _translate_exception(
+    exc: BaseException, context: str
+) -> McpConnectionError | McpProtocolError:
+    """Convert transport, timeout, and SDK exceptions into CLI errors."""
     leaf = _unwrap_exception(exc)
     if isinstance(leaf, MCPError):
         if leaf.error.code == types.CONNECTION_CLOSED:
@@ -73,7 +78,7 @@ class McpClientSession:
         self._init_result: types.InitializeResult | None = None
 
     async def __aenter__(self) -> Self:
-        """Open transport, establish ClientSession, and perform MCP initialize handshake."""
+        """Open transport, create ClientSession, and initialize MCP."""
         stack = contextlib.AsyncExitStack()
         try:
             if isinstance(self.target, StdioTarget):
@@ -83,7 +88,11 @@ class McpClientSession:
                     resolved_errlog = sys.stderr
                 else:
                     resolved_errlog = stack.enter_context(
-                        os.fdopen(os.open(os.devnull, os.O_WRONLY), "w", encoding="utf-8")
+                        os.fdopen(
+                            os.open(os.devnull, os.O_WRONLY),
+                            "w",
+                            encoding="utf-8",
+                        )
                     )
                 params = StdioServerParameters(
                     command=self.target.command,
@@ -95,14 +104,18 @@ class McpClientSession:
                     stdio_client(params, errlog=resolved_errlog)
                 )
             elif isinstance(self.target, HttpTarget):
-                read_timeout: float | None = None if self.is_daemon else max(self.timeout, 300.0)
+                read_timeout: float | None = (
+                    None if self.is_daemon else max(self.timeout, 300.0)
+                )
                 http_client = create_mcp_http_client(
                     headers=self.target.headers or None,
                     timeout=httpx2.Timeout(self.timeout, read=read_timeout),
                 )
                 await stack.enter_async_context(http_client)
                 read_stream, write_stream = await stack.enter_async_context(
-                    streamable_http_client(self.target.url, http_client=http_client)
+                    streamable_http_client(
+                        self.target.url, http_client=http_client
+                    )
                 )
             else:
                 raise McpConnectionError(f"Unsupported target: {self.target!r}")
@@ -112,10 +125,14 @@ class McpClientSession:
                     read_stream,
                     write_stream,
                     read_timeout_seconds=self.timeout,
-                    client_info=types.Implementation(name="mcp-cli", version=__version__),
+                    client_info=types.Implementation(
+                        name="mcp-cli", version=__version__
+                    ),
                 )
             )
-            self._init_result = await asyncio.wait_for(session.initialize(), timeout=self.timeout)
+            self._init_result = await asyncio.wait_for(
+                session.initialize(), timeout=self.timeout
+            )
             self._session = session
             self._exit_stack = stack
             return self
@@ -123,7 +140,9 @@ class McpClientSession:
             await stack.aclose()
             if isinstance(exc, (McpConnectionError, McpProtocolError)):
                 raise
-            raise _translate_exception(exc, "Failed to connect to MCP server") from exc
+            raise _translate_exception(
+                exc, "Failed to connect to MCP server"
+            ) from exc
 
     async def __aexit__(
         self,
@@ -146,10 +165,12 @@ class McpClientSession:
         return self._session
 
     def info(self) -> dict[str, Any]:
-        """Return the server's InitializeResult serialized as canonical camelCase JSON."""
+        """Return InitializeResult serialized as canonical camelCase JSON."""
         if self._init_result is None:
             raise McpConnectionError("MCP session is not initialized")
-        return self._init_result.model_dump(mode="json", by_alias=True, exclude_none=True)
+        return self._init_result.model_dump(
+            mode="json", by_alias=True, exclude_none=True
+        )
 
     async def ping(self, *, timeout: float | None = None) -> dict[str, Any]:
         """Send an MCP ping and return latency in milliseconds."""
@@ -163,8 +184,10 @@ class McpClientSession:
         elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
         return {"ok": True, "latencyMs": elapsed_ms}
 
-    async def list_tools(self, *, timeout: float | None = None) -> dict[str, Any]:
-        """List all tools advertised by the server, following pagination cursors."""
+    async def list_tools(
+        self, *, timeout: float | None = None
+    ) -> dict[str, Any]:
+        """List all tools advertised by the server across all pages."""
         session = self._require_session()
         eff = self.timeout if timeout is None else timeout
         all_tools: list[dict[str, Any]] = []
@@ -172,10 +195,20 @@ class McpClientSession:
         seen_cursors: set[str] = set()
         try:
             while True:
-                params = types.PaginatedRequestParams(cursor=cursor) if cursor is not None else None
-                res = await asyncio.wait_for(session.list_tools(params=params), timeout=eff)
+                params = (
+                    types.PaginatedRequestParams(cursor=cursor)
+                    if cursor is not None
+                    else None
+                )
+                res = await asyncio.wait_for(
+                    session.list_tools(params=params), timeout=eff
+                )
                 for tool in res.tools:
-                    all_tools.append(tool.model_dump(mode="json", by_alias=True, exclude_none=True))
+                    all_tools.append(
+                        tool.model_dump(
+                            mode="json", by_alias=True, exclude_none=True
+                        )
+                    )
                 if not res.next_cursor:
                     break
                 if res.next_cursor in seen_cursors:
@@ -186,7 +219,9 @@ class McpClientSession:
             raise _translate_exception(exc, "Failed to list tools") from exc
         return {"tools": all_tools}
 
-    async def get_tool(self, name: str, *, timeout: float | None = None) -> dict[str, Any]:
+    async def get_tool(
+        self, name: str, *, timeout: float | None = None
+    ) -> dict[str, Any]:
         """Return the schema and metadata for a single tool by name."""
         tools_payload = await self.list_tools(timeout=timeout)
         for tool in tools_payload["tools"]:
@@ -201,14 +236,18 @@ class McpClientSession:
         *,
         timeout: float | None = None,
     ) -> dict[str, Any]:
-        """Invoke a tool with the given arguments and return serialized CallToolResult."""
+        """Invoke a tool and return its serialized CallToolResult."""
         session = self._require_session()
         eff = self.timeout if timeout is None else timeout
         try:
             res = await asyncio.wait_for(
-                session.call_tool(name, arguments=arguments or {}, read_timeout_seconds=eff),
+                session.call_tool(
+                    name, arguments=arguments or {}, read_timeout_seconds=eff
+                ),
                 timeout=eff,
             )
         except Exception as exc:
-            raise _translate_exception(exc, f"Tool call '{name}' failed") from exc
+            raise _translate_exception(
+                exc, f"Tool call '{name}' failed"
+            ) from exc
         return res.model_dump(mode="json", by_alias=True, exclude_none=True)

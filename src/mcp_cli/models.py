@@ -137,7 +137,9 @@ class McpCliError(Exception):
 class UsageError(McpCliError):
     """CLI usage or argument validation error."""
 
-    def __init__(self, message: str, *, details: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self, message: str, *, details: dict[str, Any] | None = None
+    ) -> None:
         """Initialize a usage error with exit code 2."""
         super().__init__(
             message,

@@ -101,7 +101,9 @@ def test_cli_call_args_stdin_and_exit_codes(
     assert err_result["isError"] is True
     assert err_result["content"][0]["text"] == "nope"
 
-    proc_usage = _run_cli(["call", "echo", "-a", "bad_kv"], socket_path=socket_path)
+    proc_usage = _run_cli(
+        ["call", "echo", "-a", "bad_kv"], socket_path=socket_path
+    )
     assert proc_usage.returncode == 2
     usage_err = json.loads(proc_usage.stderr)
     assert usage_err["error"]["code"] == "usage_error"

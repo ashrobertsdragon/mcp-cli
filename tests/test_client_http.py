@@ -23,7 +23,9 @@ async def test_http_info_ping_tools_and_call(http_server_url: str) -> None:
         assert call_res["content"][0]["text"] == "25"
 
 
-async def test_http_headers_auth_success_and_failure(auth_http_server_url: str) -> None:
+async def test_http_headers_auth_success_and_failure(
+    auth_http_server_url: str,
+) -> None:
     """Verify -H headers are sent on Streamable HTTP and unauthorized requests fail."""
     unauth = HttpTarget(url=auth_http_server_url, headers={})
     with pytest.raises(McpCliError):

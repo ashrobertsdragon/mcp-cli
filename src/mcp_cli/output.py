@@ -5,7 +5,7 @@ import sys
 from typing import Any
 
 from rich.console import Console
-from rich.json import JSON as RichJSON
+from rich.json import JSON as RICH_JSON
 from rich.panel import Panel
 from rich.table import Table
 
@@ -27,7 +27,10 @@ def emit_error(error: McpCliError, *, pretty: bool = False) -> None:
             body += f"\n\n[dim]{json.dumps(error.details, indent=2)}[/dim]"
         err_console.print(Panel(body, title="Error", border_style="red"))
         return
-    sys.stderr.write(json.dumps({"error": error.to_dict()}, indent=2, ensure_ascii=False) + "\n")
+    sys.stderr.write(
+        json.dumps({"error": error.to_dict()}, indent=2, ensure_ascii=False)
+        + "\n"
+    )
     sys.stderr.flush()
 
 
@@ -46,7 +49,9 @@ def render_info(data: dict[str, Any]) -> None:
     if data.get("instructions"):
         table.add_row("Instructions", str(data["instructions"]))
     capabilities = data.get("capabilities") or {}
-    table.add_row("Capabilities", ", ".join(sorted(capabilities.keys())) or "none")
+    table.add_row(
+        "Capabilities", ", ".join(sorted(capabilities.keys())) or "none"
+    )
     console.print(Panel(table, title="MCP Server Info", border_style="cyan"))
 
 
@@ -87,11 +92,17 @@ def render_tool_detail(data: dict[str, Any]) -> None:
     else:
         console.print(f"[bold cyan]{name}[/bold cyan]\n")
     schema = data.get("inputSchema") or {}
-    console.print(Panel(RichJSON.from_data(schema), title="inputSchema", border_style="cyan"))
+    console.print(
+        Panel(
+            RICH_JSON.from_data(schema),
+            title="inputSchema",
+            border_style="cyan",
+        )
+    )
     if data.get("outputSchema") is not None:
         console.print(
             Panel(
-                RichJSON.from_data(data["outputSchema"]),
+                RICH_JSON.from_data(data["outputSchema"]),
                 title="outputSchema",
                 border_style="blue",
             )
@@ -99,7 +110,7 @@ def render_tool_detail(data: dict[str, Any]) -> None:
 
 
 def render_call_result(data: dict[str, Any]) -> None:
-    """Render a CallToolResult with Rich, highlighting isError responses in red."""
+    """Render a CallToolResult with Rich, styling isError in red."""
     console = Console()
     is_error = bool(data.get("isError"))
     border = "red" if is_error else "green"
@@ -112,10 +123,12 @@ def render_call_result(data: dict[str, Any]) -> None:
             parts.append(str(item.get("text", "")))
         elif item_type == "image":
             mime = item.get("mimeType", "image/*")
-            parts.append(f"[image: {mime}, {len(str(item.get('data', '')))} base64 chars]")
+            b64_len = len(str(item.get("data", "")))
+            parts.append(f"[image: {mime}, {b64_len} base64 chars]")
         elif item_type == "audio":
             mime = item.get("mimeType", "audio/*")
-            parts.append(f"[audio: {mime}, {len(str(item.get('data', '')))} base64 chars]")
+            b64_len = len(str(item.get("data", "")))
+            parts.append(f"[audio: {mime}, {b64_len} base64 chars]")
         elif item_type == "resource_link":
             parts.append(f"[resource_link: {item.get('uri', '')}]")
         elif item_type == "resource":
@@ -136,21 +149,25 @@ def render_call_result(data: dict[str, Any]) -> None:
     if data.get("structuredContent") is not None:
         console.print(
             Panel(
-                RichJSON.from_data(data["structuredContent"]),
+                RICH_JSON.from_data(data["structuredContent"]),
                 title="structuredContent",
                 border_style=border,
             )
         )
 
     if not parts and data.get("structuredContent") is None:
-        console.print(Panel("[dim](empty result)[/dim]", title=title, border_style=border))
+        console.print(
+            Panel("[dim](empty result)[/dim]", title=title, border_style=border)
+        )
 
 
 def render_status(data: dict[str, Any]) -> None:
     """Render daemon session status with Rich."""
     console = Console()
     if not data.get("connected"):
-        console.print(f"[dim]Disconnected[/dim] (socket: {data.get('socket', '')})")
+        console.print(
+            f"[dim]Disconnected[/dim] (socket: {data.get('socket', '')})"
+        )
         return
 
     table = Table(show_header=False, box=None, padding=(0, 2))
@@ -160,14 +177,19 @@ def render_status(data: dict[str, Any]) -> None:
     table.add_row("PID", str(data.get("pid", "")))
     table.add_row("Socket", str(data.get("socket", "")))
     table.add_row("Uptime", f"{data.get('uptimeSeconds', 0)}s")
-    table.add_row("Idle", f"{data.get('idleSeconds', 0)}s / {data.get('idleTimeoutSeconds', 0)}s")
+    table.add_row(
+        "Idle",
+        f"{data.get('idleSeconds', 0)}s / {data.get('idleTimeoutSeconds', 0)}s",
+    )
     target = data.get("target") or {}
     if target.get("transport") == "http":
         table.add_row("Transport", f"http ({target.get('url', '')})")
         if target.get("headerNames"):
             table.add_row("Headers", ", ".join(target["headerNames"]))
     else:
-        cmd_str = " ".join([str(target.get("command", "")), *target.get("args", [])]).strip()
+        cmd_str = " ".join(
+            [str(target.get("command", "")), *target.get("args", [])]
+        ).strip()
         table.add_row("Transport", f"stdio ({cmd_str})")
         if target.get("cwd"):
             table.add_row("CWD", str(target["cwd"]))
@@ -175,10 +197,9 @@ def render_status(data: dict[str, Any]) -> None:
             table.add_row("Env Keys", ", ".join(target["envKeys"]))
     server_info = (data.get("server") or {}).get("serverInfo") or {}
     if server_info:
-        table.add_row(
-            "Server",
-            f"{server_info.get('name', '')} {server_info.get('version', '')}".strip(),
-        )
+        s_name = server_info.get("name", "")
+        s_ver = server_info.get("version", "")
+        table.add_row("Server", f"{s_name} {s_ver}".strip())
     console.print(Panel(table, title="Session Status", border_style="green"))
 
 
@@ -186,6 +207,10 @@ def render_disconnect(data: dict[str, Any]) -> None:
     """Render daemon disconnect result with Rich."""
     console = Console()
     if data.get("disconnected"):
-        console.print(f"[green]Disconnected[/green] (socket: {data.get('socket', '')})")
+        console.print(
+            f"[green]Disconnected[/green] (socket: {data.get('socket', '')})"
+        )
     else:
-        console.print(f"[dim]No active session[/dim] (socket: {data.get('socket', '')})")
+        console.print(
+            f"[dim]No active session[/dim] (socket: {data.get('socket', '')})"
+        )

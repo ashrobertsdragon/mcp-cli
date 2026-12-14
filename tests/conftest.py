@@ -26,7 +26,9 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _wait_for_port(port: int, proc: subprocess.Popen[bytes], timeout: float = 10.0) -> None:
+def _wait_for_port(
+    port: int, proc: subprocess.Popen[bytes], timeout: float = 10.0
+) -> None:
     """Poll a localhost TCP port until accepting connections or timeout."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -38,7 +40,9 @@ def _wait_for_port(port: int, proc: subprocess.Popen[bytes], timeout: float = 10
             if sock.connect_ex(("127.0.0.1", port)) == 0:
                 return
         time.sleep(0.05)
-    raise TimeoutError(f"Mock HTTP server did not bind port {port} within {timeout}s")
+    raise TimeoutError(
+        f"Mock HTTP server did not bind port {port} within {timeout}s"
+    )
 
 
 @contextlib.contextmanager
@@ -93,7 +97,9 @@ def http_server_url() -> Generator[str]:
 @pytest.fixture
 def auth_http_server_url() -> Generator[str]:
     """Yield the URL of a running mock Streamable HTTP server requiring Authorization."""
-    with _running_http_server(require_header="Authorization=Bearer secret-token") as url:
+    with _running_http_server(
+        require_header="Authorization=Bearer secret-token"
+    ) as url:
         yield url
 
 

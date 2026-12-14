@@ -5,16 +5,25 @@ from pathlib import Path
 import pytest
 
 from mcp_cli.models import HttpTarget, StdioTarget, UsageError
-from mcp_cli.parsing import parse_env_vars, parse_headers, parse_tool_arguments, resolve_target
+from mcp_cli.parsing import (
+    parse_env_vars,
+    parse_headers,
+    parse_tool_arguments,
+    resolve_target,
+)
 
 
 def test_parse_headers_valid() -> None:
     """Parse standard and colon-containing header values."""
-    parsed = parse_headers(["Authorization: Bearer tok:123", "X-Custom:  value "])
+    parsed = parse_headers(
+        ["Authorization: Bearer tok:123", "X-Custom:  value "]
+    )
     assert parsed == {"Authorization": "Bearer tok:123", "X-Custom": "value"}
 
 
-@pytest.mark.parametrize("raw", ["NoColon", ": missing-name", "   : blank-name"])
+@pytest.mark.parametrize(
+    "raw", ["NoColon", ": missing-name", "   : blank-name"]
+)
 def test_parse_headers_invalid(raw: str) -> None:
     """Reject malformed headers with UsageError."""
     with pytest.raises(UsageError):
@@ -53,7 +62,9 @@ def test_parse_tool_arguments_json_and_kv_overlay() -> None:
 def test_parse_tool_arguments_from_file(tmp_path: Path) -> None:
     """Load JSON object from @file.json."""
     args_file = tmp_path / "args.json"
-    args_file.write_text('{"message": "from-file", "count": 3}', encoding="utf-8")
+    args_file.write_text(
+        '{"message": "from-file", "count": 3}', encoding="utf-8"
+    )
     result = parse_tool_arguments(f"@{args_file}", ["count:=4"])
     assert result == {"message": "from-file", "count": 4}
 
@@ -61,7 +72,10 @@ def test_parse_tool_arguments_from_file(tmp_path: Path) -> None:
 def test_parse_tool_arguments_from_stdin() -> None:
     """Load JSON object from explicit '--args -' and implicit piped stdin."""
     assert parse_tool_arguments("-", [], stdin_text='{"x": 10}') == {"x": 10}
-    assert parse_tool_arguments(None, ["y=hi"], stdin_text='{"x": 10}') == {"x": 10, "y": "hi"}
+    assert parse_tool_arguments(None, ["y=hi"], stdin_text='{"x": 10}') == {
+        "x": 10,
+        "y": "hi",
+    }
 
 
 @pytest.mark.parametrize(
@@ -89,11 +103,17 @@ def test_parse_tool_arguments_errors(
 
 def test_resolve_target_variants() -> None:
     """Resolve HTTP, stdio, and None targets cleanly."""
-    http = resolve_target("http://localhost:8000/mcp", None, [], ["X-A: 1"], [], None)
-    assert http == HttpTarget(url="http://localhost:8000/mcp", headers={"X-A": "1"})
+    http = resolve_target(
+        "http://localhost:8000/mcp", None, [], ["X-A: 1"], [], None
+    )
+    assert http == HttpTarget(
+        url="http://localhost:8000/mcp", headers={"X-A": "1"}
+    )
 
     stdio = resolve_target(None, "python", ["-m", "srv"], [], ["K=V"], "/tmp")
-    assert stdio == StdioTarget(command="python", args=["-m", "srv"], env={"K": "V"}, cwd="/tmp")
+    assert stdio == StdioTarget(
+        command="python", args=["-m", "srv"], env={"K": "V"}, cwd="/tmp"
+    )
 
     assert resolve_target(None, None, [], [], [], None) is None
 

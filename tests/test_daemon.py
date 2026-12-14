@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from mcp_cli.daemon import daemon_request, daemon_status, start_daemon, stop_daemon
+from mcp_cli.daemon import (
+    daemon_request,
+    daemon_status,
+    start_daemon,
+    stop_daemon,
+)
 from mcp_cli.models import DaemonError, HttpTarget, StdioTarget
 
 
@@ -28,8 +33,12 @@ async def test_daemon_stdio_lifecycle_and_auto_replace(
     assert status1["target"]["envKeys"] == ["SECRET_TOKEN"]
     assert "super-secret-value" not in str(status1)
 
-    c1 = await daemon_request(socket_path, "call", {"name": "counter", "arguments": {}})
-    c2 = await daemon_request(socket_path, "call", {"name": "counter", "arguments": {}})
+    c1 = await daemon_request(
+        socket_path, "call", {"name": "counter", "arguments": {}}
+    )
+    c2 = await daemon_request(
+        socket_path, "call", {"name": "counter", "arguments": {}}
+    )
     assert c1["content"][0]["text"] == "1"
     assert c2["content"][0]["text"] == "2"
 
@@ -37,7 +46,9 @@ async def test_daemon_stdio_lifecycle_and_auto_replace(
     assert status2["connected"] is True
     assert status2["pid"] != status1["pid"]
 
-    c3 = await daemon_request(socket_path, "call", {"name": "counter", "arguments": {}})
+    c3 = await daemon_request(
+        socket_path, "call", {"name": "counter", "arguments": {}}
+    )
     assert c3["content"][0]["text"] == "1"
 
     disc = await stop_daemon(socket_path)
@@ -78,7 +89,9 @@ async def test_daemon_idle_timeout_auto_expires(
     stdio_target: StdioTarget,
 ) -> None:
     """Verify daemon shuts down automatically after --idle-timeout."""
-    status = await start_daemon(socket_path, stdio_target, timeout=10.0, idle_timeout=0.8)
+    status = await start_daemon(
+        socket_path, stdio_target, timeout=10.0, idle_timeout=0.8
+    )
     assert status["connected"] is True
 
     for _ in range(40):

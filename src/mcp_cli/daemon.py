@@ -52,7 +52,11 @@ def _error_from_payload(error_data: dict[str, Any]) -> McpCliError:
     if not isinstance(details, dict):
         details = None
     if code == "tool_not_found":
-        tool_name = str(details.get("tool")) if details and "tool" in details else message
+        tool_name = (
+            str(details.get("tool"))
+            if details and "tool" in details
+            else message
+        )
         return ToolNotFoundError(tool_name)
     if code == "usage_error":
         return UsageError(message, details=details)
@@ -62,7 +66,9 @@ def _error_from_payload(error_data: dict[str, Any]) -> McpCliError:
         return McpProtocolError(message, code=code, details=details)
     if code == "daemon_error":
         return DaemonError(message, details=details)
-    return McpCliError(message, code=code, exit_code=ExitCode.ERROR, details=details)
+    return McpCliError(
+        message, code=code, exit_code=ExitCode.ERROR, details=details
+    )
 
 
 def _unlink_if_exists(path: Path) -> None:
@@ -78,10 +84,12 @@ async def daemon_request(
     *,
     timeout: float = 30.0,
 ) -> Any:
-    """Send a single NDJSON RPC request to the active daemon and return its result."""
+    """Send a single NDJSON RPC request to the daemon and return its result."""
     try:
         reader, writer = await asyncio.wait_for(
-            asyncio.open_unix_connection(str(socket_path), limit=IPC_STREAM_LIMIT),
+            asyncio.open_unix_connection(
+                str(socket_path), limit=IPC_STREAM_LIMIT
+            ),
             timeout=min(timeout, 5.0),
         )
     except FileNotFoundError as exc:
@@ -99,7 +107,9 @@ async def daemon_request(
         req = {"method": method, "params": params or {}}
         writer.write((json.dumps(req) + "\n").encode("utf-8"))
         await writer.drain()
-        raw_line = await asyncio.wait_for(reader.readline(), timeout=timeout + 5.0)
+        raw_line = await asyncio.wait_for(
+            reader.readline(), timeout=timeout + 5.0
+        )
         if not raw_line:
             raise DaemonError("Daemon closed connection unexpectedly")
         payload = json.loads(raw_line.decode("utf-8"))
@@ -112,17 +122,23 @@ async def daemon_request(
             raise DaemonError("Daemon returned an unspecified error")
         return payload.get("result")
     except TimeoutError as exc:
-        raise McpConnectionError(f"Daemon request '{method}' timed out", code="timeout") from exc
+        raise McpConnectionError(
+            f"Daemon request '{method}' timed out", code="timeout"
+        ) from exc
     except json.JSONDecodeError as exc:
-        raise DaemonError(f"Invalid JSON response from daemon: {exc.msg}") from exc
+        raise DaemonError(
+            f"Invalid JSON response from daemon: {exc.msg}"
+        ) from exc
     finally:
         writer.close()
         with contextlib.suppress(Exception):
             await writer.wait_closed()
 
 
-async def daemon_status(socket_path: Path, *, timeout: float = 5.0) -> dict[str, Any]:
-    """Query active daemon status, returning disconnected status when none is running."""
+async def daemon_status(
+    socket_path: Path, *, timeout: float = 5.0
+) -> dict[str, Any]:
+    """Query daemon status, returning disconnected state when none is active."""
     try:
         result = await daemon_request(socket_path, "status", timeout=timeout)
     except DaemonError:
@@ -132,15 +148,25 @@ async def daemon_status(socket_path: Path, *, timeout: float = 5.0) -> dict[str,
     return {"connected": False, "socket": str(socket_path)}
 
 
-async def stop_daemon(socket_path: Path, *, timeout: float = 5.0) -> dict[str, Any]:
-    """Stop the active daemon if running and wait until its socket is removed."""
+async def stop_daemon(
+    socket_path: Path, *, timeout: float = 5.0
+) -> dict[str, Any]:
+    """Stop the active daemon if running and wait for socket removal."""
     if not socket_path.exists():
-        return {"disconnected": False, "wasConnected": False, "socket": str(socket_path)}
+        return {
+            "disconnected": False,
+            "wasConnected": False,
+            "socket": str(socket_path),
+        }
 
     try:
         await daemon_request(socket_path, "shutdown", timeout=timeout)
     except DaemonError:
-        return {"disconnected": False, "wasConnected": False, "socket": str(socket_path)}
+        return {
+            "disconnected": False,
+            "wasConnected": False,
+            "socket": str(socket_path),
+        }
 
     deadline = time.monotonic() + timeout
     while socket_path.exists() and time.monotonic() < deadline:
@@ -149,7 +175,11 @@ async def stop_daemon(socket_path: Path, *, timeout: float = 5.0) -> dict[str, A
     if socket_path.exists():
         _unlink_if_exists(socket_path)
 
-    return {"disconnected": True, "wasConnected": True, "socket": str(socket_path)}
+    return {
+        "disconnected": True,
+        "wasConnected": True,
+        "socket": str(socket_path),
+    }
 
 
 async def start_daemon(
@@ -160,7 +190,7 @@ async def start_daemon(
     idle_timeout: float = 1800.0,
     verbose: bool = False,
 ) -> dict[str, Any]:
-    """Start a background daemon for target, auto-replacing any existing session."""
+    """Start a background daemon, auto-replacing any existing session."""
     await stop_daemon(socket_path, timeout=min(timeout, 5.0))
 
     cmd = [
@@ -196,12 +226,16 @@ async def start_daemon(
     proc.stdin.close()
 
     try:
-        line_bytes = await asyncio.wait_for(proc.stdout.readline(), timeout=timeout + 5.0)
+        line_bytes = await asyncio.wait_for(
+            proc.stdout.readline(), timeout=timeout + 5.0
+        )
     except TimeoutError as exc:
         with contextlib.suppress(ProcessLookupError):
             proc.kill()
         await proc.wait()
-        raise McpConnectionError("Timed out waiting for daemon startup", code="timeout") from exc
+        raise McpConnectionError(
+            "Timed out waiting for daemon startup", code="timeout"
+        ) from exc
 
     if not line_bytes:
         stderr_bytes = await proc.stderr.read()
@@ -218,7 +252,9 @@ async def start_daemon(
         with contextlib.suppress(ProcessLookupError):
             proc.kill()
         await proc.wait()
-        raise DaemonError(f"Invalid daemon readiness payload: {exc.msg}") from exc
+        raise DaemonError(
+            f"Invalid daemon readiness payload: {exc.msg}"
+        ) from exc
 
     if not isinstance(payload, dict) or not payload.get("ok"):
         await proc.wait()
@@ -253,7 +289,9 @@ async def _run_daemon_async(
         os.chmod(socket_path.parent, 0o700)
 
     log_path = socket_path.with_suffix(".log") if verbose else Path(os.devnull)
-    with log_path.open("a" if verbose else "w", encoding="utf-8") as errlog_file:
+    with log_path.open(
+        "a" if verbose else "w", encoding="utf-8"
+    ) as errlog_file:
         return await _run_daemon_with_errlog(
             socket_path,
             target,
@@ -318,32 +356,46 @@ async def _run_daemon_with_errlog(
                     except json.JSONDecodeError as exc:
                         resp: dict[str, Any] = {
                             "ok": False,
-                            "error": UsageError(f"Invalid request JSON: {exc.msg}").to_dict(),
+                            "error": UsageError(
+                                f"Invalid request JSON: {exc.msg}"
+                            ).to_dict(),
                         }
                     else:
                         method = req.get("method")
                         params = req.get("params") or {}
-                        req_timeout = float(params.get("timeout") or connect_timeout)
+                        req_timeout = float(
+                            params.get("timeout") or connect_timeout
+                        )
                         try:
                             if method == "status":
                                 resp = {"ok": True, "result": build_status()}
                             elif method == "shutdown":
-                                resp = {"ok": True, "result": {"shuttingDown": True}}
+                                resp = {
+                                    "ok": True,
+                                    "result": {"shuttingDown": True},
+                                }
                                 shutdown_event.set()
                             elif method == "info":
                                 last_activity_mono = time.monotonic()
-                                resp = {"ok": True, "result": mcp_session.info()}
+                                resp = {
+                                    "ok": True,
+                                    "result": mcp_session.info(),
+                                }
                             elif method == "ping":
                                 last_activity_mono = time.monotonic()
                                 resp = {
                                     "ok": True,
-                                    "result": await mcp_session.ping(timeout=req_timeout),
+                                    "result": await mcp_session.ping(
+                                        timeout=req_timeout
+                                    ),
                                 }
                             elif method == "tools":
                                 last_activity_mono = time.monotonic()
                                 resp = {
                                     "ok": True,
-                                    "result": await mcp_session.list_tools(timeout=req_timeout),
+                                    "result": await mcp_session.list_tools(
+                                        timeout=req_timeout
+                                    ),
                                 }
                             elif method == "tool":
                                 last_activity_mono = time.monotonic()
@@ -361,7 +413,9 @@ async def _run_daemon_with_errlog(
                                 resp = {
                                     "ok": True,
                                     "result": await mcp_session.call_tool(
-                                        tool_name, arguments, timeout=req_timeout
+                                        tool_name,
+                                        arguments,
+                                        timeout=req_timeout,
                                     ),
                                 }
                             else:
@@ -376,7 +430,9 @@ async def _run_daemon_with_errlog(
                         except Exception as exc:
                             resp = {
                                 "ok": False,
-                                "error": McpCliError(str(exc), code="internal_error").to_dict(),
+                                "error": McpCliError(
+                                    str(exc), code="internal_error"
+                                ).to_dict(),
                             }
 
                     writer.write((json.dumps(resp) + "\n").encode("utf-8"))
@@ -407,7 +463,8 @@ async def _run_daemon_with_errlog(
                     await asyncio.sleep(0.25)
                     if (
                         active_requests == 0
-                        and (time.monotonic() - last_activity_mono) >= idle_timeout
+                        and (time.monotonic() - last_activity_mono)
+                        >= idle_timeout
                     ):
                         shutdown_event.set()
                         return
@@ -439,7 +496,7 @@ async def _run_daemon_with_errlog(
 
 
 def _launch_detached(args: argparse.Namespace, raw_target: str) -> None:
-    """Spawn the daemon in a detached session, relay its readiness line, and exit."""
+    """Spawn daemon in a detached session, relay readiness, and exit."""
     cmd = [
         sys.executable,
         "-m",
@@ -472,7 +529,9 @@ def _launch_detached(args: argparse.Namespace, raw_target: str) -> None:
 
     line = child.stdout.readline()
     if not line:
-        stderr_text = child.stderr.read().decode("utf-8", errors="replace").strip()
+        stderr_text = (
+            child.stderr.read().decode("utf-8", errors="replace").strip()
+        )
         child.wait()
         msg = stderr_text or "Daemon exited without reporting readiness"
         _emit_readiness({"ok": False, "error": DaemonError(msg).to_dict()})
@@ -487,7 +546,9 @@ def _launch_detached(args: argparse.Namespace, raw_target: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Entrypoint for the background daemon subprocess."""
-    parser = argparse.ArgumentParser(description="mcp-cli background session daemon")
+    parser = argparse.ArgumentParser(
+        description="mcp-cli background session daemon"
+    )
     parser.add_argument("--socket", required=True)
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--idle-timeout", type=float, default=1800.0)
@@ -503,7 +564,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         target = target_from_dict(json.loads(raw_target))
     except Exception as exc:
-        _emit_readiness({"ok": False, "error": DaemonError(f"Invalid target: {exc}").to_dict()})
+        _emit_readiness(
+            {
+                "ok": False,
+                "error": DaemonError(f"Invalid target: {exc}").to_dict(),
+            }
+        )
         return 1
 
     return asyncio.run(

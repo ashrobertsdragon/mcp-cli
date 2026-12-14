@@ -87,7 +87,9 @@ def _wrap_auth_middleware(
                         "headers": [(b"content-type", b"text/plain")],
                     }
                 )
-                await send({"type": "http.response.body", "body": b"Unauthorized"})
+                await send(
+                    {"type": "http.response.body", "body": b"Unauthorized"}
+                )
                 return
         await asgi_app(scope, receive, send)
 
@@ -107,8 +109,12 @@ def main(argv: list[str] | None = None) -> None:
         asgi_app: Any = server.streamable_http_app()
         if args.require_header:
             key, value = args.require_header.split("=", 1)
-            asgi_app = _wrap_auth_middleware(asgi_app, key.strip(), value.strip())
-        uvicorn.run(asgi_app, host="127.0.0.1", port=args.port, log_level="warning")
+            asgi_app = _wrap_auth_middleware(
+                asgi_app, key.strip(), value.strip()
+            )
+        uvicorn.run(
+            asgi_app, host="127.0.0.1", port=args.port, log_level="warning"
+        )
         return
 
     server.run(transport="stdio")
